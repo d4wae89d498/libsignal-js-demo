@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SecChat - Signal Protocol E2E</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;700&display=swap');
+    
+    :root {
+      --bg-primary: #0a0a0f;
+      --bg-secondary: #12121a;
+      --bg-tertiary: #1a1a25;
+      --accent: #00ff88;
+      --accent-dim: #00cc6a;
+      --accent-glow: rgba(0, 255, 136, 0.15);
+      --danger: #ff4466;
+      --warning: #ffaa00;
+      --text: #e0e0e0;
+      --text-dim: #808090;
+      --border: #2a2a3a;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Space Grotesk', sans-serif;
+      background: var(--bg-primary);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-image: 
+        radial-gradient(ellipse at 20% 80%, rgba(0, 255, 136, 0.03) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 20%, rgba(0, 200, 255, 0.02) 0%, transparent 50%),
+        linear-gradient(180deg, var(--bg-primary) 0%, #08080c 100%);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 480px;
+      padding: 20px;
+    }
+
+    .card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0.5;
+    }
+
+    .logo {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .logo h1 {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--accent);
+      text-shadow: 0 0 30px var(--accent-glow);
+      letter-spacing: -1px;
+    }
+
+    .logo span {
+      display: block;
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-top: 4px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .section {
+      display: none;
+    }
+
+    .section.active {
+      display: block;
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .btn {
+      width: 100%;
+      padding: 14px 24px;
+      border: none;
+      border-radius: 10px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      margin-bottom: 12px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--bg-primary);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-dim);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 20px var(--accent-glow);
+    }
+
+    .btn-secondary {
+      background: var(--bg-tertiary);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    .input-group {
+      margin-bottom: 16px;
+    }
+
+    .input-group label {
+      display: block;
+      font-size: 13px;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .input-group input {
+      width: 100%;
+      padding: 14px 16px;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 16px;
+      text-transform: uppercase;
+      letter-spacing: 4px;
+      text-align: center;
+    }
+
+    .input-group input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      margin: 20px 0;
+      color: var(--text-dim);
+      font-size: 12px;
+    }
+
+    .divider::before,
+    .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .divider span {
+      padding: 0 16px;
+    }
+
+    /* Lobby Code Display */
+    .lobby-code {
+      background: var(--bg-tertiary);
+      border: 2px dashed var(--accent);
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .lobby-code label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+    }
+
+    .lobby-code .code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 8px;
+      text-shadow: 0 0 20px var(--accent-glow);
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--bg-tertiary);
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warning);
+      animation: pulse 2s infinite;
+    }
+
+    .status-dot.connected {
+      background: var(--accent);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    /* Fingerprint */
+    .fingerprint-box {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .fingerprint-box h3 {
+      font-size: 13px;
+      color: var(--text-dim);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .fingerprint-box h3::before {
+      content: '🔑';
+    }
+
+    .fingerprint {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--accent);
+      word-break: break-all;
+      line-height: 1.8;
+      background: var(--bg-primary);
+      padding: 12px;
+      border-radius: 8px;
+    }
+
+    .fingerprint-verify {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .fingerprint-verify .btn {
+      flex: 1;
+      margin: 0;
+      padding: 10px;
+      font-size: 13px;
+    }
+
+    .btn-verify {
+      background: var(--accent);
+      color: var(--bg-primary);
+    }
+
+    .btn-reject {
+      background: var(--danger);
+      color: white;
+    }
+
+    /* Chat */
+    .chat-container {
+      height: 400px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .message {
+      max-width: 85%;
+      padding: 12px 16px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.5;
+      animation: messageIn 0.2s ease;
+    }
+
+    @keyframes messageIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .message.sent {
+      align-self: flex-end;
+      background: var(--accent);
+      color: var(--bg-primary);
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.received {
+      align-self: flex-start;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+
+    .message.system {
+      align-self: center;
+      background: transparent;
+      color: var(--text-dim);
+      font-size: 12px;
+      font-style: italic;
+    }
+
+    .chat-input {
+      display: flex;
+      gap: 10px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .chat-input input {
+      flex: 1;
+      padding: 12px 16px;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      color: var(--text);
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 14px;
+    }
+
+    .chat-input input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .chat-input button {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: none;
+      color: var(--bg-primary);
+      font-size: 18px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .chat-input button:hover {
+      transform: scale(1.05);
+    }
+
+    .chat-input button:disabled {
+      opacity: 0.5;
+      transform: none;
+    }
+
+    /* Encryption badge */
+    .encryption-badge {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 12px;
+      background: rgba(0, 255, 136, 0.1);
+      border: 1px solid var(--accent);
+      border-radius: 20px;
+      font-size: 11px;
+      color: var(--accent);
+      margin-bottom: 16px;
+    }
+
+    .encryption-badge::before {
+      content: '🔒';
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--bg-tertiary);
+      border-radius: 3px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 3px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--accent-dim);
+    }
+
+    .error {
+      color: var(--danger);
+      font-size: 13px;
+      text-align: center;
+      margin-top: 10px;
+    }
+
+    .verified-badge {
+      background: var(--accent);
+      color: var(--bg-primary);
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="logo">
+        <h1>SecChat</h1>
+        <span>Signal Protocol E2E Encryption</span>
+      </div>
+
+      <!-- Section: Home -->
+      <div id="section-home" class="section active">
+        <button class="btn btn-primary" onclick="createLobby()">
+          Créer un Lobby
+        </button>
+        <div class="divider"><span>ou</span></div>
+        <div class="input-group">
+          <label>Code du Lobby</label>
+          <input type="text" id="join-code" placeholder="ABC123" maxlength="6">
+        </div>
+        <button class="btn btn-secondary" onclick="joinLobby()">
+          Rejoindre
+        </button>
+        <div id="home-error" class="error"></div>
+      </div>
+
+      <!-- Section: Waiting -->
+      <div id="section-waiting" class="section">
+        <div class="lobby-code">
+          <label>Code du Lobby</label>
+          <div class="code" id="lobby-code-display">------</div>
+        </div>
+        <div class="status">
+          <div class="status-dot"></div>
+          <span>En attente d'un participant...</span>
+        </div>
+        <button class="btn btn-secondary" onclick="leaveLobby()">
+          Quitter
+        </button>
+      </div>
+
+      <!-- Section: Key Exchange -->
+      <div id="section-keyexchange" class="section">
+        <div class="status">
+          <div class="status-dot connected"></div>
+          <span>Participant connecté - Échange de clés...</span>
+        </div>
+        <div style="text-align: center; padding: 20px 0; color: var(--text-dim);">
+          <div style="font-size: 24px; margin-bottom: 10px;">🔐</div>
+          Génération des clés Signal Protocol...
+        </div>
+      </div>
+
+      <!-- Section: Verify Fingerprint -->
+      <div id="section-verify" class="section">
+        <div class="fingerprint-box">
+          <h3>Votre Fingerprint</h3>
+          <div class="fingerprint" id="my-fingerprint">...</div>
+        </div>
+        <div class="fingerprint-box">
+          <h3>Fingerprint du Pair</h3>
+          <div class="fingerprint" id="peer-fingerprint">...</div>
+        </div>
+        <p style="font-size: 12px; color: var(--text-dim); text-align: center; margin-bottom: 16px;">
+          Vérifiez ces fingerprints avec votre correspondant via un canal sécurisé (appel, en personne...)
+        </p>
+        <div class="fingerprint-verify">
+          <button class="btn btn-reject" onclick="rejectFingerprint()">✕ Rejeter</button>
+          <button class="btn btn-verify" onclick="verifyFingerprint()">✓ Vérifier</button>
+        </div>
+      </div>
+
+      <!-- Section: Chat -->
+      <div id="section-chat" class="section">
+        <div class="encryption-badge">
+          Chiffrement de bout en bout actif
+          <span class="verified-badge" id="verified-label" style="display: none;">Vérifié</span>
+        </div>
+        <div class="chat-container">
+          <div class="messages" id="messages">
+            <div class="message system">Session sécurisée établie</div>
+          </div>
+          <div class="chat-input">
+            <input type="text" id="message-input" placeholder="Message chiffré..." onkeypress="handleKeyPress(event)">
+            <button onclick="sendMessage()">➤</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- libsignal-protocol-javascript (local) -->
+  <script src="/public/libsignal-protocol.js"></script>
+  
+  <script>
+    // ============================================
+    // State
+    // ============================================
+    let ws = null;
+    let myUserId = null;
+    let lobbyId = null;
+    let isInitiator = false;
+    let sessionEstablished = false;
+    let fingerprintVerified = false;
+
+    // Signal Protocol
+    let store = null;
+    let myIdentityKeyPair = null;
+    let myRegistrationId = null;
+    let mySignedPreKey = null;
+    let myPreKey = null;
+    let sessionCipher = null;
+    let peerAddress = null;
+    let peerIdentityKey = null;
+
+    // ============================================
+    // UI Helpers
+    // ============================================
+    function showSection(sectionId) {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.getElementById(`section-${sectionId}`).classList.add('active');
+    }
+
+    function showError(elementId, message) {
+      document.getElementById(elementId).textContent = message;
+      setTimeout(() => document.getElementById(elementId).textContent = '', 3000);
+    }
+
+    function addMessage(text, type = 'system') {
+      const messages = document.getElementById('messages');
+      const div = document.createElement('div');
+      div.className = `message ${type}`;
+      div.textContent = text;
+      messages.appendChild(div);
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    // ============================================
+    // Signal Protocol Store Implementation
+    // ============================================
+    class SignalProtocolStore {
+      constructor() {
+        this.store = {};
+      }
+
+      // Direction enum
+      Direction = { SENDING: 1, RECEIVING: 2 };
+
+      // Identity Key
+      async getIdentityKeyPair() {
+        return this.store.identityKeyPair;
+      }
+
+      async getLocalRegistrationId() {
+        return this.store.registrationId;
+      }
+
+      async saveIdentity(identifier, identityKey) {
+        const existing = this.store['identityKey' + identifier];
+        this.store['identityKey' + identifier] = identityKey;
+        if (existing && !this.arrayBufferEquals(existing, identityKey)) {
+          return true; // Identity changed
+        }
+        return false;
+      }
+
+      async isTrustedIdentity(identifier, identityKey, direction) {
+        const trusted = this.store['identityKey' + identifier];
+        if (!trusted) return true;
+        return this.arrayBufferEquals(trusted, identityKey);
+      }
+
+      async loadIdentityKey(identifier) {
+        return this.store['identityKey' + identifier];
+      }
+
+      // PreKeys
+      async loadPreKey(keyId) {
+        return this.store['preKey' + keyId];
+      }
+
+      async storePreKey(keyId, keyPair) {
+        this.store['preKey' + keyId] = keyPair;
+      }
+
+      async removePreKey(keyId) {
+        delete this.store['preKey' + keyId];
+      }
+
+      // Signed PreKeys
+      async loadSignedPreKey(keyId) {
+        return this.store['signedPreKey' + keyId];
+      }
+
+      async storeSignedPreKey(keyId, keyPair) {
+        this.store['signedPreKey' + keyId] = keyPair;
+      }
+
+      async removeSignedPreKey(keyId) {
+        delete this.store['signedPreKey' + keyId];
+      }
+
+      // Sessions
+      async loadSession(identifier) {
+        return this.store['session' + identifier];
+      }
+
+      async storeSession(identifier, record) {
+        this.store['session' + identifier] = record;
+      }
+
+      async removeSession(identifier) {
+        delete this.store['session' + identifier];
+      }
+
+      async removeAllSessions(identifier) {
+        for (const key in this.store) {
+          if (key.startsWith('session' + identifier)) {
+            delete this.store[key];
+          }
+        }
+      }
+
+      // Helper
+      arrayBufferEquals(a, b) {
+        if (a.byteLength !== b.byteLength) return false;
+        const va = new Uint8Array(a);
+        const vb = new Uint8Array(b);
+        for (let i = 0; i < va.length; i++) {
+          if (va[i] !== vb[i]) return false;
+        }
+        return true;
+      }
+    }
+
+    // ============================================
+    // Crypto Helpers
+    // ============================================
+    function arrayBufferToBase64(buffer) {
+      let binary = '';
+      const bytes = new Uint8Array(buffer);
+      for (let i = 0; i < bytes.byteLength; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binary);
+    }
+
+    function base64ToArrayBuffer(base64) {
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return bytes.buffer;
+    }
+
+    async function generateFingerprint(identityKey) {
+      const hash = await crypto.subtle.digest('SHA-256', identityKey);
+      const bytes = new Uint8Array(hash);
+      let hex = '';
+      for (let i = 0; i < bytes.length; i++) {
+        hex += bytes[i].toString(16).padStart(2, '0').toUpperCase();
+        if (i % 4 === 3 && i < bytes.length - 1) hex += ' ';
+      }
+      return hex;
+    }
+
+    // ============================================
+    // Signal Protocol Setup
+    // ============================================
+    async function initializeSignalProtocol() {
+      store = new SignalProtocolStore();
+      const KeyHelper = libsignal.KeyHelper;
+
+      // Generate identity
+      myRegistrationId = KeyHelper.generateRegistrationId();
+      myIdentityKeyPair = await KeyHelper.generateIdentityKeyPair();
+      
+      store.store.identityKeyPair = myIdentityKeyPair;
+      store.store.registrationId = myRegistrationId;
+
+      // Generate PreKey
+      const preKeyId = Math.floor(Math.random() * 16777215) + 1;
+      myPreKey = await KeyHelper.generatePreKey(preKeyId);
+      await store.storePreKey(myPreKey.keyId, myPreKey.keyPair);
+
+      // Generate Signed PreKey
+      const signedPreKeyId = Math.floor(Math.random() * 16777215) + 1;
+      mySignedPreKey = await KeyHelper.generateSignedPreKey(myIdentityKeyPair, signedPreKeyId);
+      await store.storeSignedPreKey(mySignedPreKey.keyId, mySignedPreKey.keyPair);
+
+      console.log('Signal Protocol initialized');
+    }
+
+    function getPreKeyBundle() {
+      return {
+        registrationId: myRegistrationId,
+        identityKey: arrayBufferToBase64(myIdentityKeyPair.pubKey),
+        signedPreKey: {
+          keyId: mySignedPreKey.keyId,
+          publicKey: arrayBufferToBase64(mySignedPreKey.keyPair.pubKey),
+          signature: arrayBufferToBase64(mySignedPreKey.signature)
+        },
+        preKey: {
+          keyId: myPreKey.keyId,
+          publicKey: arrayBufferToBase64(myPreKey.keyPair.pubKey)
+        }
+      };
+    }
+
+    async function processPreKeyBundle(bundle, peerId) {
+      peerAddress = new libsignal.SignalProtocolAddress(peerId, 1);
+      
+      const sessionBuilder = new libsignal.SessionBuilder(store, peerAddress);
+      
+      peerIdentityKey = base64ToArrayBuffer(bundle.identityKey);
+      
+      await sessionBuilder.processPreKey({
+        registrationId: bundle.registrationId,
+        identityKey: peerIdentityKey,
+        signedPreKey: {
+          keyId: bundle.signedPreKey.keyId,
+          publicKey: base64ToArrayBuffer(bundle.signedPreKey.publicKey),
+          signature: base64ToArrayBuffer(bundle.signedPreKey.signature)
+        },
+        preKey: {
+          keyId: bundle.preKey.keyId,
+          publicKey: base64ToArrayBuffer(bundle.preKey.publicKey)
+        }
+      });
+
+      sessionCipher = new libsignal.SessionCipher(store, peerAddress);
+      console.log('Session established with peer');
+    }
+
+    // ============================================
+    // WebSocket
+    // ============================================
+    function connectWebSocket() {
+      return new Promise((resolve, reject) => {
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        ws = new WebSocket(`${protocol}//${window.location.host}`);
+
+        ws.onopen = () => {
+          console.log('WebSocket connected');
+          resolve();
+        };
+
+        ws.onerror = (error) => {
+          console.error('WebSocket error:', error);
+          reject(error);
+        };
+
+        ws.onclose = () => {
+          console.log('WebSocket closed');
+          showSection('home');
+          sessionEstablished = false;
+        };
+
+        ws.onmessage = handleWebSocketMessage;
+      });
+    }
+
+    async function handleWebSocketMessage(event) {
+      const msg = JSON.parse(event.data);
+      console.log('Received:', msg.type);
+
+      switch (msg.type) {
+        case 'lobby_created':
+          myUserId = msg.userId;
+          lobbyId = msg.lobbyId;
+          document.getElementById('lobby-code-display').textContent = lobbyId;
+          showSection('waiting');
+          break;
+
+        case 'lobby_joined':
+          myUserId = msg.userId;
+          lobbyId = msg.lobbyId;
+          break;
+
+        case 'error':
+          showError('home-error', msg.message);
+          break;
+
+        case 'peer_connected':
+          isInitiator = msg.isInitiator;
+          showSection('keyexchange');
+          await initializeSignalProtocol();
+          
+          // Send our prekey bundle
+          ws.send(JSON.stringify({
+            type: 'prekey_bundle',
+            bundle: getPreKeyBundle()
+          }));
+          break;
+
+        case 'prekey_bundle':
+          await processPreKeyBundle(msg.bundle, msg.fromUserId);
+          
+          // Show fingerprints
+          const myFp = await generateFingerprint(myIdentityKeyPair.pubKey);
+          const peerFp = await generateFingerprint(peerIdentityKey);
+          
+          document.getElementById('my-fingerprint').textContent = myFp;
+          document.getElementById('peer-fingerprint').textContent = peerFp;
+          
+          showSection('verify');
+          break;
+
+        case 'chat_message':
+          await handleIncomingMessage(msg.ciphertext, msg.messageType);
+          break;
+
+        case 'peer_left':
+          addMessage('Le pair a quitté la conversation', 'system');
+          sessionEstablished = false;
+          setTimeout(() => {
+            showSection('home');
+          }, 2000);
+          break;
+      }
+    }
+
+    // ============================================
+    // Actions
+    // ============================================
+    async function createLobby() {
+      try {
+        await connectWebSocket();
+        ws.send(JSON.stringify({ type: 'create_lobby' }));
+      } catch (e) {
+        showError('home-error', 'Erreur de connexion');
+      }
+    }
+
+    async function joinLobby() {
+      const code = document.getElementById('join-code').value.trim().toUpperCase();
+      if (!code || code.length !== 6) {
+        showError('home-error', 'Code invalide (6 caractères)');
+        return;
+      }
+
+      try {
+        await connectWebSocket();
+        ws.send(JSON.stringify({ type: 'join_lobby', lobbyId: code }));
+      } catch (e) {
+        showError('home-error', 'Erreur de connexion');
+      }
+    }
+
+    function leaveLobby() {
+      if (ws) ws.close();
+      showSection('home');
+    }
+
+    function rejectFingerprint() {
+      if (ws) ws.close();
+      showSection('home');
+      alert('Connexion rejetée - Les fingerprints ne correspondent pas.');
+    }
+
+    function verifyFingerprint() {
+      fingerprintVerified = true;
+      sessionEstablished = true;
+      document.getElementById('verified-label').style.display = 'inline';
+      showSection('chat');
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById('message-input');
+      const text = input.value.trim();
+      if (!text || !sessionCipher) return;
+
+      try {
+        const ciphertext = await sessionCipher.encrypt(text);
+        
+        ws.send(JSON.stringify({
+          type: 'chat_message',
+          ciphertext: ciphertext.body,
+          messageType: ciphertext.type
+        }));
+
+        addMessage(text, 'sent');
+        input.value = '';
+      } catch (e) {
+        console.error('Encryption error:', e);
+        addMessage('Erreur de chiffrement', 'system');
+      }
+    }
+
+    async function handleIncomingMessage(ciphertext, messageType) {
+      if (!sessionCipher) {
+        // Need to create cipher if we're receiving first
+        if (!peerAddress) {
+          console.error('No peer address');
+          return;
+        }
+        sessionCipher = new libsignal.SessionCipher(store, peerAddress);
+      }
+
+      try {
+        let plaintext;
+        if (messageType === 3) {
+          // PreKeyWhisperMessage
+          plaintext = await sessionCipher.decryptPreKeyWhisperMessage(ciphertext, 'binary');
+        } else {
+          // WhisperMessage
+          plaintext = await sessionCipher.decryptWhisperMessage(ciphertext, 'binary');
+        }
+
+        const text = new TextDecoder().decode(plaintext);
+        addMessage(text, 'received');
+      } catch (e) {
+        console.error('Decryption error:', e);
+        addMessage('Erreur de déchiffrement', 'system');
+      }
+    }
+
+    function handleKeyPress(event) {
+      if (event.key === 'Enter') {
+        sendMessage();
+      }
+    }
+  </script>
+</body>
+</html>
+
